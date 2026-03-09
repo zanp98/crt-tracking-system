@@ -78,21 +78,57 @@ Published event shape:
 
 ## Run
 
-### 1. Start services
+### End-to-end flow (copy/paste)
+
+### 1. Start the stack
 
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
 
-### 2. Send sample event
+### 2. Verify the API is up
 
 ```bash
-curl "http://localhost:8080/acc-100?data=hello"
+curl "http://localhost:8080/health"
 ```
 
-### 3. Watch consumer output
+Expected response:
 
-`cli` container starts automatically and prints events.
+```json
+{"status":"ok"}
+```
+
+### 3. Watch subscriber output
+
+```bash
+docker compose logs -f cli
+```
+
+Keep this running in one terminal.
+
+### 4. Send events (second terminal)
+
+Accepted (active account):
+
+```bash
+curl "http://localhost:8080/acc-100?data=hello-active"
+```
+
+Rejected (inactive account from seed data):
+
+```bash
+curl "http://localhost:8080/acc-200?data=hello-inactive"
+```
+
+Invalid (missing data):
+
+```bash
+curl "http://localhost:8080/acc-100"
+```
+
+You should see only accepted events arrive in the `cli` logs.
+
+### 5. Try optional CLI modes
 
 Optional consumer modes:
 
@@ -101,7 +137,7 @@ docker compose run --rm cli php bin/consume.php --account-id=acc-100
 docker compose run --rm cli php bin/consume.php --aggregate-seconds=10
 ```
 
-### 4. Query unique active accounts in last week
+### 6. Verify DB weekly unique-account query
 
 ```bash
 docker compose run --rm php php bin/unique_accounts_last_week.php
@@ -115,11 +151,25 @@ FROM tracking_events
 WHERE received_at >= NOW() - INTERVAL '7 days';
 ```
 
+### 7. Stop everything
+
+```bash
+docker compose down -v
+```
+
 ## Load Testing (500 / 1000 req/s)
 
 This project includes a `k6` script at `loadtest/tracking.js` that sends constant-rate GET requests to:
 
 `/{accountId}?data=...`
+
+If you changed PHP-FPM or PHP runtime settings, rebuild first:
+
+```bash
+docker compose down
+docker compose build --no-cache php cli
+docker compose up -d
+```
 
 ### Run at 500 req/s
 
@@ -132,13 +182,6 @@ docker compose --profile loadtest run --rm -e RATE=500 -e DURATION=30s k6
 
 ```bash
 docker compose --profile loadtest run --rm -e RATE=1000 -e DURATION=30s k6
-```
-
-Or with make targets:
-
-```bash
-make loadtest-500
-make loadtest-1000
 ```
 
 Read the k6 summary:
@@ -167,18 +210,15 @@ Run tests:
 docker compose run --rm php composer test
 ```
 
-For integration test set:
+Integration test requires DB env vars. Run it explicitly with:
 
-- `TEST_DATABASE_DSN`
-- `TEST_DATABASE_USER`
-- `TEST_DATABASE_PASSWORD`
-
-## Alternatives Considered
-
-- Redis Pub/Sub:
-  lower setup complexity and very fast, but transient delivery and weaker reliability story for this assignment.
-- Persist only accounts (no events table):
-  simpler schema, but makes weekly distinct-account query awkward and less realistic.
+```bash
+docker compose run --rm \
+  -e "TEST_DATABASE_DSN=pgsql:host=db;port=5432;dbname=tracking" \
+  -e "TEST_DATABASE_USER=tracking" \
+  -e "TEST_DATABASE_PASSWORD=tracking" \
+  php vendor/bin/phpunit --filter PostgresIntegrationTest --testdox
+```
 
 ## Scala Modeling Answer
 
@@ -191,5 +231,3 @@ final case class TrackingEvent(
   data: String
 )
 ```
-
-Reason: immutability, concise domain model, serialization friendliness, and strong typing.
