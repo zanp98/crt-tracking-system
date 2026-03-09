@@ -104,7 +104,7 @@ docker compose run --rm cli php bin/consume.php --aggregate-seconds=10
 ### 4. Query unique active accounts in last week
 
 ```bash
-docker compose run --rm app php bin/unique_accounts_last_week.php
+docker compose run --rm php php bin/unique_accounts_last_week.php
 ```
 
 Or directly via SQL:
@@ -114,6 +114,40 @@ SELECT COUNT(DISTINCT account_id) AS unique_accounts_last_week
 FROM tracking_events
 WHERE received_at >= NOW() - INTERVAL '7 days';
 ```
+
+## Load Testing (500 / 1000 req/s)
+
+This project includes a `k6` script at `loadtest/tracking.js` that sends constant-rate GET requests to:
+
+`/{accountId}?data=...`
+
+### Run at 500 req/s
+
+```bash
+docker compose up --build -d
+docker compose --profile loadtest run --rm -e RATE=500 -e DURATION=30s k6
+```
+
+### Run at 1000 req/s
+
+```bash
+docker compose --profile loadtest run --rm -e RATE=1000 -e DURATION=30s k6
+```
+
+Or with make targets:
+
+```bash
+make loadtest-500
+make loadtest-1000
+```
+
+Read the k6 summary:
+
+- `http_reqs`: total processed requests
+- `http_req_failed`: failed request ratio
+- `http_req_duration`: latency stats (`p95` is most important)
+
+Note: this is a local single-node setup. It validates behavior under load, not final production capacity.
 
 ## Tests
 
@@ -130,8 +164,7 @@ WHERE received_at >= NOW() - INTERVAL '7 days';
 Run tests:
 
 ```bash
-composer install
-composer test
+docker compose run --rm php composer test
 ```
 
 For integration test set:

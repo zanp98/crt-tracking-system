@@ -13,7 +13,7 @@ $options = getopt('', ['account-id::', 'aggregate-seconds::']);
 $filterAccountId = isset($options['account-id']) ? (string) $options['account-id'] : null;
 $aggregateSeconds = isset($options['aggregate-seconds']) ? max(1, (int) $options['aggregate-seconds']) : null;
 
-$reconnectDelaySeconds = 1;
+$reconnectDelaySeconds = 5;
 $maxReconnectDelaySeconds = 15;
 
 echo "consumer starting; filter=" . ($filterAccountId ?? 'none') . ", aggregate=" . ($aggregateSeconds ?? 0) . PHP_EOL;

@@ -1,4 +1,4 @@
-FROM php:8.3-cli
+FROM php:8.3-fpm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip libpq-dev \
@@ -14,4 +14,4 @@ RUN composer install --no-interaction --no-progress
 
 COPY . .
 
-CMD ["php", "-S", "0.0.0.0:8080", "-t", "public"]
+CMD ["php-fpm", "-F"]

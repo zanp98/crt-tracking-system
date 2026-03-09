@@ -1,10 +1,8 @@
 services:
-  app:
+  php:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
-    ports:
-      - "8080:8080"
     environment:
       DATABASE_DSN: pgsql:host=db;port=5432;dbname=tracking
       DATABASE_USER: tracking
@@ -19,6 +17,17 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  app:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./:/app:ro
+    depends_on:
+      php:
+        condition: service_started
 
   cli:
     build:
@@ -66,3 +75,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  k6:
+    image: grafana/k6:0.50.0
+    profiles: ["loadtest"]
+    volumes:
+      - ./loadtest:/scripts
+    entrypoint: ["k6", "run", "/scripts/tracking.js"]
+    environment:
+      BASE_URL: http://app:8080
+      ACCOUNT_ID: acc-100
+      RATE: 500
+      DURATION: 30s
+    depends_on:
+      app:
+        condition: service_started
