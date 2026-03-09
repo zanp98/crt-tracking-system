@@ -1,0 +1,25 @@
+{
+  "name": "crt/tracking-system",
+  "description": "Small real-time tracking backend with PostgreSQL and RabbitMQ",
+  "type": "project",
+  "require": {
+    "php": "^8.3",
+    "php-amqplib/php-amqplib": "^3.7"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit --testdox"
+  }
+}
